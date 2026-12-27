@@ -27,7 +27,7 @@ runtime:
   engine: "llama.cpp"
   server_binary: "llama-server"   # expected on PATH when deployed
   host: "127.0.0.1"               # bind locally; reverse proxy handles public HTTPS
-  port: 8002                      # placeholder for Phase 2; do not start in Phase 1
+  port: 9002                      # CONFIRMED reserved port (VPS audit approved); do not start in Phase 1
   api_model_id: "maya-general"
   threads: 2                      # match 2 OCPU VPS; tune during benchmark
   threads_batch: 2

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Phase 3 preflight (read-only checks). Does NOT install/start/bind/modify services.
 # Usage:
-#   CODER_PORT=<audit_reserved_port> GENERAL_PORT=<audit_reserved_port> \
+#   CODER_PORT=9001 GENERAL_PORT=9002 \
 #   LLAMA_SERVER_BIN=/opt/llama.cpp/build/bin/llama-server \
 #   bash scripts/deploy/preflight.sh
 
@@ -52,7 +52,7 @@ fi
 
 # port checks (must be explicitly provided)
 if [[ -z "${CODER_PORT}" || -z "${GENERAL_PORT}" ]]; then
-  fail "CODER_PORT and GENERAL_PORT must be set to VPS-audit reserved ports (8001/8002 are placeholders and not verified)"
+  fail "CODER_PORT and GENERAL_PORT must be set to confirmed reserved ports (coder=9001, general=9002)"
 else
   for p in "${CODER_PORT}" "${GENERAL_PORT}"; do
     if [[ ! "$p" =~ ^[0-9]+$ ]] || (( p < 1 || p > 65535 )); then
@@ -62,10 +62,13 @@ else
   if [[ "${CODER_PORT}" == "${GENERAL_PORT}" ]]; then
     fail "CODER_PORT and GENERAL_PORT must be different"
   fi
+  # Confirmed reserved ports (VPS audit): coder=9001, general=9002.
   if [[ ("${CODER_PORT}" == "8001" || "${GENERAL_PORT}" == "8002" || "${CODER_PORT}" == "8002" || "${GENERAL_PORT}" == "8001") && "${ALLOW_PLACEHOLDER_PORTS}" != "1" ]]; then
-    fail "placeholder ports 8001/8002 detected; set audit-reserved ports or ALLOW_PLACEHOLDER_PORTS=1 only if audit explicitly reserved them"
+    fail "old placeholder ports 8001/8002 detected; confirmed reserved ports are coder=9001 general=9002"
+  elif [[ "${CODER_PORT}" != "9001" || "${GENERAL_PORT}" != "9002" ]]; then
+    warn "ports differ from confirmed reserved ports (expected coder=9001 general=9002, got coder=${CODER_PORT} general=${GENERAL_PORT}); proceed only if VPS audit explicitly reserved these"
   else
-    pass "ports provided explicitly: coder=${CODER_PORT} general=${GENERAL_PORT}"
+    pass "confirmed reserved ports provided: coder=${CODER_PORT} general=${GENERAL_PORT}"
   fi
   if command -v ss >/dev/null 2>&1; then
     for p in "${CODER_PORT}" "${GENERAL_PORT}"; do

@@ -9,14 +9,18 @@
 - Do **not** install/start services automatically from this repo.
 - Do **not** commit secrets or GGUF files.
 - Use **only** the dedicated ports confirmed in the previous VPS audit.
-- **Ports 8001/8002 in repo configs are placeholders.** Exact reserved ports are **NOT documented** in this repository. STOP and obtain the audit-confirmed ports before any bind/start.
+
+## Confirmed reserved ports (VPS audit approved)
+- `maya-coder` API: **`9001`** (host `127.0.0.1`)
+- `maya-general` API: **`9002`** (host `127.0.0.1`)
+- Ports `8001/8002` are old placeholders and must **not** be used.
 
 ## 1) Preflight (no changes)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 # Required: pass audit-confirmed reserved ports explicitly
-CODER_PORT=<AUDIT_RESERVED_CODER_PORT> \
-GENERAL_PORT=<AUDIT_RESERVED_GENERAL_PORT> \
+CODER_PORT=9001 \
+GENERAL_PORT=9002 \
 LLAMA_SERVER_BIN=/opt/llama.cpp/build/bin/llama-server \
 bash scripts/deploy/preflight.sh
 ```
@@ -69,13 +73,13 @@ export MAYA_GENERAL_API_KEY='<STRONG_RANDOM_SECRET_DIFFERENT>'
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 /opt/llama.cpp/build/bin/llama-server \
   -m models/coder/granite-4.2-3b-Q4_K_M.gguf \
-  --host 127.0.0.1 --port <AUDIT_RESERVED_CODER_PORT> \
+  --host 127.0.0.1 --port 9001 \
   -c 4096 -t 2 -ngl 0 --alias maya-coder
 ```
 In another shell, verify:
 ```bash
-curl -s http://127.0.0.1:<AUDIT_RESERVED_CODER_PORT>/health
-curl -s http://127.0.0.1:<AUDIT_RESERVED_CODER_PORT>/v1/chat/completions \
+curl -s http://127.0.0.1:9001/health
+curl -s http://127.0.0.1:9001/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"maya-coder","messages":[{"role":"user","content":"Write a Python function that reverses a string."}],"max_tokens":128}'
 ```
@@ -91,15 +95,15 @@ export MAYA_CODER_API_KEY='<STRONG_RANDOM_SECRET>'
 Verify (separate shell):
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
-BASE_URL=http://127.0.0.1:<AUDIT_RESERVED_CODER_PORT> API_KEY="$MAYA_CODER_API_KEY" MODEL_ID=maya-coder \
+BASE_URL=http://127.0.0.1:9001 API_KEY="$MAYA_CODER_API_KEY" MODEL_ID=maya-coder \
   bash scripts/deploy/verify_api.sh
 ```
 Stop coder API after verification (Ctrl+C). Confirm unloaded.
 
 ### 5.3 Unload Granite / confirm RAM recovered
 ```bash
-curl -s http://127.0.0.1:<AUDIT_RESERVED_CODER_PORT>/health || true
-ss -ltnpH "sport = :<AUDIT_RESERVED_CODER_PORT>" || true
+curl -s http://127.0.0.1:9001/health || true
+ss -ltnpH "sport = :9001" || true
 free -h
 ```
 
@@ -108,13 +112,13 @@ free -h
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 /opt/llama.cpp/build/bin/llama-server \
   -m models/general/Qwen3.5-4B-Q4_K_M.gguf \
-  --host 127.0.0.1 --port <AUDIT_RESERVED_GENERAL_PORT> \
+  --host 127.0.0.1 --port 9002 \
   -c 4096 -t 2 -ngl 0 --alias maya-general
 ```
 Verify:
 ```bash
-curl -s http://127.0.0.1:<AUDIT_RESERVED_GENERAL_PORT>/health
-curl -s http://127.0.0.1:<AUDIT_RESERVED_GENERAL_PORT>/v1/chat/completions \
+curl -s http://127.0.0.1:9002/health
+curl -s http://127.0.0.1:9002/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"maya-general","messages":[{"role":"user","content":"বাংলায় এক বাক্যে বলো তুমি কী করতে পারো।"}],"max_tokens":128}'
 ```
@@ -129,7 +133,7 @@ export MAYA_GENERAL_API_KEY='<STRONG_RANDOM_SECRET_DIFFERENT>'
 ```
 Verify:
 ```bash
-BASE_URL=http://127.0.0.1:<AUDIT_RESERVED_GENERAL_PORT> API_KEY="$MAYA_GENERAL_API_KEY" MODEL_ID=maya-general INCLUDE_MULTILINGUAL=1 \
+BASE_URL=http://127.0.0.1:9002 API_KEY="$MAYA_GENERAL_API_KEY" MODEL_ID=maya-general INCLUDE_MULTILINGUAL=1 \
   bash scripts/deploy/verify_api.sh
 ```
 

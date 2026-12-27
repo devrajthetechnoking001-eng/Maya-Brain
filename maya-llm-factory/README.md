@@ -126,6 +126,12 @@ bash -n scripts/download_coder.sh scripts/download_general.sh scripts/verify_mod
 
 Phase 1 tests cover config/script/static checks. Actual model inference tests require model files + a runtime and are Phase 2.
 
+## Confirmed reserved ports (VPS audit approved)
+- `maya-coder` (`maya-coder` API): `127.0.0.1:9001`
+- `maya-general` (`maya-general` API): `127.0.0.1:9002`
+
+Old placeholders `8001/8002` are not used.
+
 ## Phase 2 scaffolding (prepared, NOT executed)
 Phase 2 code/docs/templates are prepared in this repo. **No models were run, no servers started, no ports bound, no system packages installed, no VPS services changed.**
 

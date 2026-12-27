@@ -1,5 +1,9 @@
 # MAYA LLM FACTORY — Phase 3 Rollback Plan
 
+## Confirmed reserved ports
+- `maya-coder`: `9001`
+- `maya-general`: `9002`
+
 ## Principles
 - Roll back only Maya LLM Factory components.
 - Never stop/restart/modify unrelated VPS services (including existing Maya App).
@@ -29,8 +33,8 @@ Do not run broad service restarts.
 
 ### 2) Confirm ports released
 ```bash
-ss -ltnpH "sport = :<AUDIT_RESERVED_CODER_PORT>" || true
-ss -ltnpH "sport = :<AUDIT_RESERVED_GENERAL_PORT>" || true
+ss -ltnpH "sport = :9001" || true
+ss -ltnpH "sport = :9002" || true
 ```
 Expected: no listeners for those ports.
 

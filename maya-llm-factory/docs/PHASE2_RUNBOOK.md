@@ -59,17 +59,17 @@ chmod 600 configs/env/coder.env.local configs/env/general.env.local
 ```
 
 Edit the `.local` files:
-- Set `MAYA_PORT` to the **reserved coder port** from VPS audit.
-- Set `MAYA_PORT` (general) to the **reserved general port** from VPS audit.
+- Set `MAYA_PORT` to the confirmed reserved coder port: `9001`.
+- Set `MAYA_PORT` (general) to the confirmed reserved general port: `9002`.
 - Set `MAYA_LLAMA_SERVER_BIN` to the verified llama-server binary.
 - Set strong secrets in environment (or env file outside git):
   - `MAYA_CODER_API_KEY=...`
   - `MAYA_GENERAL_API_KEY=...`
 
 ## 5) Confirm ports are still available (before binding)
-Use the reserved ports from the VPS audit:
+Use the confirmed reserved ports from the VPS audit (coder `9001`, general `9002`):
 ```bash
-bash scripts/deploy/check_ports.sh <CODER_PORT> <GENERAL_PORT>
+bash scripts/deploy/check_ports.sh 9001 9002
 ```
 If a port is in use, **STOP** and do not bind.
 
@@ -92,22 +92,22 @@ python3 -m uvicorn api.general.app:app --host "$MAYA_HOST" --port "$MAYA_PORT"
 
 ## 7) Health checks
 ```bash
-curl -s http://127.0.0.1:<CODER_PORT>/health
-curl -s http://127.0.0.1:<GENERAL_PORT>/health
+curl -s http://127.0.0.1:9001/health
+curl -s http://127.0.0.1:9002/health
 ```
 
 Authenticated status:
 ```bash
-curl -s -H "Authorization: Bearer $MAYA_CODER_API_KEY" http://127.0.0.1:<CODER_PORT>/v1/status
-curl -s -H "Authorization: Bearer $MAYA_GENERAL_API_KEY" http://127.0.0.1:<GENERAL_PORT>/v1/status
+curl -s -H "Authorization: Bearer $MAYA_CODER_API_KEY" http://127.0.0.1:9001/v1/status
+curl -s -H "Authorization: Bearer $MAYA_GENERAL_API_KEY" http://127.0.0.1:9002/v1/status
 ```
 
 ## 8) API tests (actual requests)
 ### Coder (maya-coder)
 ```bash
-curl -s http://127.0.0.1:<CODER_PORT>/v1/models -H "Authorization: Bearer $MAYA_CODER_API_KEY"
+curl -s http://127.0.0.1:9001/v1/models -H "Authorization: Bearer $MAYA_CODER_API_KEY"
 
-curl -s http://127.0.0.1:<CODER_PORT>/v1/chat/completions \
+curl -s http://127.0.0.1:9001/v1/chat/completions \
   -H "Authorization: Bearer $MAYA_CODER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"maya-coder","messages":[{"role":"user","content":"Write a Python function to reverse a string."}],"max_tokens":128,"stream":false}'
@@ -115,9 +115,9 @@ curl -s http://127.0.0.1:<CODER_PORT>/v1/chat/completions \
 
 ### General (maya-general)
 ```bash
-curl -s http://127.0.0.1:<GENERAL_PORT>/v1/models -H "Authorization: Bearer $MAYA_GENERAL_API_KEY"
+curl -s http://127.0.0.1:9002/v1/models -H "Authorization: Bearer $MAYA_GENERAL_API_KEY"
 
-curl -s http://127.0.0.1:<GENERAL_PORT>/v1/chat/completions \
+curl -s http://127.0.0.1:9002/v1/chat/completions \
   -H "Authorization: Bearer $MAYA_GENERAL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"maya-general","messages":[{"role":"user","content":"বাংলায় এক বাক্যে বলো তুমি কী করতে পারো।"}],"max_tokens":128,"stream":false}'
@@ -125,7 +125,7 @@ curl -s http://127.0.0.1:<GENERAL_PORT>/v1/chat/completions \
 
 ### Streaming test
 ```bash
-curl -N http://127.0.0.1:<GENERAL_PORT>/v1/chat/completions \
+curl -N http://127.0.0.1:9002/v1/chat/completions \
   -H "Authorization: Bearer $MAYA_GENERAL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"maya-general","messages":[{"role":"user","content":"Say hello in one short sentence."}],"stream":true,"max_tokens":64}'
@@ -133,8 +133,8 @@ curl -N http://127.0.0.1:<GENERAL_PORT>/v1/chat/completions \
 
 ### Automated test script
 ```bash
-python3 tests/phase2/test_api.py --base-url http://127.0.0.1:<CODER_PORT> --api-key "$MAYA_CODER_API_KEY" --model maya-coder
-python3 tests/phase2/test_api.py --base-url http://127.0.0.1:<GENERAL_PORT> --api-key "$MAYA_GENERAL_API_KEY" --model maya-general --include-multilingual
+python3 tests/phase2/test_api.py --base-url http://127.0.0.1:9001 --api-key "$MAYA_CODER_API_KEY" --model maya-coder
+python3 tests/phase2/test_api.py --base-url http://127.0.0.1:9002 --api-key "$MAYA_GENERAL_API_KEY" --model maya-general --include-multilingual
 ```
 
 ## 9) Memory-safety / lazy loading checks
@@ -151,8 +151,8 @@ cat /proc/meminfo | head -5
 
 ## 10) Benchmarking
 ```bash
-python3 scripts/bench/benchmark_api.py --base-url http://127.0.0.1:<CODER_PORT> --api-key "$MAYA_CODER_API_KEY" --model maya-coder --prompt "Write a Python function to reverse a string."
-python3 scripts/bench/benchmark_api.py --base-url http://127.0.0.1:<GENERAL_PORT> --api-key "$MAYA_GENERAL_API_KEY" --model maya-general --prompt "Explain recursion in simple English."
+python3 scripts/bench/benchmark_api.py --base-url http://127.0.0.1:9001 --api-key "$MAYA_CODER_API_KEY" --model maya-coder --prompt "Write a Python function to reverse a string."
+python3 scripts/bench/benchmark_api.py --base-url http://127.0.0.1:9002 --api-key "$MAYA_GENERAL_API_KEY" --model maya-general --prompt "Explain recursion in simple English."
 
 # Resource sampling (while service is loaded)
 bash scripts/bench/benchmark_resources.sh <PID> 60 2
