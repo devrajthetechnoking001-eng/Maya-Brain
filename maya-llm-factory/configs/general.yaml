@@ -1,0 +1,46 @@
+# MAYA LLM FACTORY - General Brain configuration
+# This file is configuration only. No secrets.
+
+model_id: "maya-general"
+role: "general-brain"
+display_name: "Maya General (Qwen3.5 4B)"
+
+model:
+  name: "Qwen3.5 4B"
+  base_model: "Qwen/Qwen3.5-4B"
+  base_model_url: "https://huggingface.co/Qwen/Qwen3.5-4B"
+  gguf_repo: "unsloth/Qwen3.5-4B-GGUF"
+  gguf_repo_url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF"
+  gguf_source_note: "No official Qwen-org GGUF repo found for Qwen3.5-4B at verification time; Unsloth is a trusted community quantizer. Base model and license verified from Qwen."
+  download_url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+  filename: "Qwen3.5-4B-Q4_K_M.gguf"
+  local_path: "models/general/Qwen3.5-4B-Q4_K_M.gguf"
+  quantization: "Q4_K_M"
+  architecture: "qwen35"
+  context_length: 262144
+  license: "Apache-2.0"
+  license_url: "https://www.apache.org/licenses/LICENSE-2.0"
+  sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+  size_bytes: 2740937888
+
+runtime:
+  engine: "llama.cpp"
+  server_binary: "llama-server"   # expected on PATH when deployed
+  host: "127.0.0.1"               # bind locally; reverse proxy handles public HTTPS
+  port: 8002                      # placeholder for Phase 2; do not start in Phase 1
+  api_model_id: "maya-general"
+  threads: 2                      # match 2 OCPU VPS; tune during benchmark
+  threads_batch: 2
+  ctx_size: 8192                  # conservative default for 12GB RAM; model supports up to 262144
+  n_gpu_layers: 0                 # CPU-only
+  parallel: 1
+  mlock: false
+  flash_attn: false
+
+memory:
+  max_ram_budget_mb: 5120         # soft budget; used by lazy loader/switcher
+  preload: false                  # lazy load on first request
+
+logging:
+  level: "info"
+  file: "logs/general.log"

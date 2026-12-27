@@ -1,0 +1,13 @@
+# MAYA LLM FACTORY - Phase 1 (no model runtime deps installed in this phase)
+#
+# Phase 1 uses only Python stdlib + shell tools (curl/wget, sha256sum).
+# Future phases (not installed/executed now) may require:
+# pyyaml>=6.0
+# requests>=2.31.0
+# fastapi>=0.111.0
+# uvicorn>=0.30.0
+# pydantic>=2.7.0
+# pytest>=8.0.0
+#
+# No packages are installed by Phase 1 scripts.
+PyYAML>=6.0

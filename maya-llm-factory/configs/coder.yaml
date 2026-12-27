@@ -1,0 +1,45 @@
+# MAYA LLM FACTORY - Coding Brain configuration
+# This file is configuration only. No secrets.
+
+model_id: "maya-coder"
+role: "coding-brain"
+display_name: "Maya Coder (IBM Granite 4.2 3B)"
+
+model:
+  name: "IBM Granite 4.2 3B"
+  base_model: "ibm-granite/granite-4.2-3b"
+  base_model_url: "https://huggingface.co/ibm-granite/granite-4.2-3b"
+  gguf_repo: "ibm-granite/granite-4.2-3b-GGUF"
+  gguf_repo_url: "https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF"
+  download_url: "https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/resolve/main/granite-4.2-3b-Q4_K_M.gguf"
+  filename: "granite-4.2-3b-Q4_K_M.gguf"
+  local_path: "models/coder/granite-4.2-3b-Q4_K_M.gguf"
+  quantization: "Q4_K_M"
+  architecture: "granite"
+  context_length: 131072
+  license: "Apache-2.0"
+  license_url: "https://www.apache.org/licenses/LICENSE-2.0"
+  sha256: "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5"
+  size_bytes: 2244011552
+
+runtime:
+  engine: "llama.cpp"
+  server_binary: "llama-server"   # expected on PATH when deployed
+  host: "127.0.0.1"               # bind locally; reverse proxy handles public HTTPS
+  port: 8001                      # placeholder for Phase 2; do not start in Phase 1
+  api_model_id: "maya-coder"
+  threads: 2                      # match 2 OCPU VPS; tune during benchmark
+  threads_batch: 2
+  ctx_size: 8192                  # conservative default for 12GB RAM; model supports up to 131072
+  n_gpu_layers: 0                 # CPU-only
+  parallel: 1
+  mlock: false
+  flash_attn: false
+
+memory:
+  max_ram_budget_mb: 4096         # soft budget; used by lazy loader/switcher
+  preload: false                  # lazy load on first request
+
+logging:
+  level: "info"
+  file: "logs/coder.log"
