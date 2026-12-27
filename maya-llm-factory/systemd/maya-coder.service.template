@@ -1,0 +1,26 @@
+[Unit]
+Description=Maya LLM Factory - Coder API (maya-coder)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=__RUN_USER__
+Group=__RUN_USER__
+WorkingDirectory=__PROJECT_ROOT__/maya-llm-factory
+EnvironmentFile=__ENV_FILE__
+Environment=PYTHONUNBUFFERED=1
+ExecStart=__VENV_PYTHON__ -m uvicorn api.coder.app:app --host ${MAYA_HOST} --port ${MAYA_PORT}
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+# Security hardening (adjust for your VPS)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__PROJECT_ROOT__/maya-llm-factory/logs
+# Never expose model dirs publicly; service binds localhost only.
+
+[Install]
+WantedBy=multi-user.target

@@ -126,10 +126,23 @@ bash -n scripts/download_coder.sh scripts/download_general.sh scripts/verify_mod
 
 Phase 1 tests cover config/script/static checks. Actual model inference tests require model files + a runtime and are Phase 2.
 
+## Phase 2 scaffolding (prepared, NOT executed)
+Phase 2 code/docs/templates are prepared in this repo. **No models were run, no servers started, no ports bound, no system packages installed, no VPS services changed.**
+
+Included:
+- Two independent OpenAI-compatible FastAPI services: `api/coder/app.py` (`maya-coder`) and `api/general/app.py` (`maya-general`)
+- Shared runtime core: config loading, bearer auth, structured JSON logging, RAM monitor, llama.cpp process manager, lazy loading + exclusive model lock (safe switching)
+- Endpoints: `/health`, `/health/model`, `/v1/models`, `/v1/chat/completions` (streaming + non-streaming), `/v1/status`
+- Env examples: `configs/env/coder.env.example`, `configs/env/general.env.example` (no secrets)
+- systemd templates (render only): `systemd/*.service.template`, `scripts/deploy/render_systemd_units.sh`
+- Deployment helpers: `scripts/run_coder.sh`, `scripts/run_general.sh`, `scripts/deploy/check_ports.sh`
+- Bench/tests: `scripts/bench/benchmark_api.py`, `scripts/bench/benchmark_resources.sh`, `tests/phase2/test_api.py`, `tests/phase2/test_phase2_static.py`
+- Runbook: `docs/PHASE2_RUNBOOK.md`
+
 ## Future deployment phases (planned)
-- **Phase 2**: install/validate llama.cpp runtime, run local inference tests per model, benchmark CPU/RAM/latency.
-- **Phase 3**: deploy two local OpenAI-compatible APIs (`maya-coder`, `maya-general`) with auth, streaming, health checks, lazy loading/safe switching.
-- **Phase 4**: systemd/supervisor services, auto-restart, log rotation, HTTPS via existing reverse proxy/tunnel only.
+- **Phase 2 (operator-run)**: install/validate compatible llama.cpp build, run local inference tests per model, benchmark CPU/RAM/latency, start APIs on audited reserved ports.
+- **Phase 3**: harden deployment (reverse proxy/auth/rate limits/log rotation) using existing infrastructure only.
+- **Phase 4**: supervised services, auto-restart, monitoring (operator-approved install).
 - **Phase 5**: independent LoRA/QLoRA training pipelines (data collection, eval, checkpoint/resume, rollback; never auto-deploy weaker model).
 
 ## Status note
