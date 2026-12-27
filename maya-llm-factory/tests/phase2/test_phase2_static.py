@@ -74,6 +74,7 @@ def main() -> int:
         "api/coder/app.py",
         "api/general/app.py",
         "tests/phase2/test_api.py",
+        "tests/phase2/test_hardening.py",
         "scripts/bench/benchmark_api.py",
         "tests/phase2/test_phase2_static.py",
     ]
@@ -105,14 +106,14 @@ def main() -> int:
             print(r.stderr.strip())
             failures += 1
 
-    # config loading (uses our fallback parser, no PyYAML required)
+    # config loading (PyYAML required for production parsing)
     sys.path.insert(0, str(ROOT))
     try:
-        from api.common.config import load_service_config, validate_config
+        from api.common.config import load_service_config, validate_config_safe
         coder = load_service_config(ROOT / "configs/coder.yaml", root_dir=ROOT)
         general = load_service_config(ROOT / "configs/general.yaml", root_dir=ROOT)
         for name, cfg in [("coder", coder), ("general", general)]:
-            errs = validate_config(cfg)
+            errs = validate_config_safe(cfg)
             if errs:
                 bad(f"config validation {name}: {errs}")
                 failures += 1

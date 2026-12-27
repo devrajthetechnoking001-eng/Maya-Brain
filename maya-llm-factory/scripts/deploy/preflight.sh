@@ -4,7 +4,7 @@ set -euo pipefail
 # Phase 3 preflight (read-only checks). Does NOT install/start/bind/modify services.
 # Usage:
 #   CODER_PORT=9001 GENERAL_PORT=9002 \
-#   LLAMA_SERVER_BIN=/opt/llama.cpp/build/bin/llama-server \
+#   LLAMA_SERVER_BIN=/home/rai/projects/llama.cpp/build/bin/llama-server \
 #   bash scripts/deploy/preflight.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

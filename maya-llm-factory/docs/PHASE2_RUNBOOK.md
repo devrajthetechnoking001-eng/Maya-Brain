@@ -44,8 +44,8 @@ Recommended (operator decides path; do not replace system packages):
 
 Verify binary:
 ```bash
-/opt/llama.cpp/build/bin/llama-server --version || true
-/opt/llama.cpp/build/bin/llama-server --help | grep -i "host\|port\|model" | head
+/home/rai/projects/llama.cpp/build/bin/llama-server --version || true
+/home/rai/projects/llama.cpp/build/bin/llama-server --help | grep -i "host\|port\|model" | head
 ```
 
 ## 4) Configure environment (secrets outside git)

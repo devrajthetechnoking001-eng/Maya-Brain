@@ -16,9 +16,9 @@ Phase 1 does **not** install or run llama.cpp. This document describes the plann
 
 ### Coding brain (maya-coder)
 ```bash
-./llama-server \
+/home/rai/projects/llama.cpp/build/bin/llama-server \
   -m models/coder/granite-4.2-3b-Q4_K_M.gguf \
-  --host 127.0.0.1 --port 8001 \
+  --host 127.0.0.1 --port 9001 \
   -c 8192 -t 2 --parallel 1 \
   --alias maya-coder \
   --log-file logs/coder.log
@@ -26,9 +26,9 @@ Phase 1 does **not** install or run llama.cpp. This document describes the plann
 
 ### General brain (maya-general)
 ```bash
-./llama-server \
+/home/rai/projects/llama.cpp/build/bin/llama-server \
   -m models/general/Qwen3.5-4B-Q4_K_M.gguf \
-  --host 127.0.0.1 --port 8002 \
+  --host 127.0.0.1 --port 9002 \
   -c 8192 -t 2 --parallel 1 \
   --alias maya-general \
   --log-file logs/general.log

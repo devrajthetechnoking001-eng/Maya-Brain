@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Check whether dedicated ports are available BEFORE binding (operator-run only).
-# Usage: bash scripts/deploy/check_ports.sh 8001 8002
+# Usage: bash scripts/deploy/check_ports.sh 9001 9002
 
 if [[ $# -lt 1 ]]; then
   echo "Usage: $0 <port> [port...]" >&2

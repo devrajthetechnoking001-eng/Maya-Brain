@@ -18,6 +18,12 @@ from .model_manager import ModelManager
 def create_app(cfg: ServiceConfig) -> FastAPI:
     errors = validate_config(cfg)
     logger = setup_logging(cfg.service_name, cfg.log_file)
+    if errors:
+        # Fail fast before service startup (includes missing API key / unsafe host / bad limits).
+        for err in errors:
+            logger.error(f"config validation error: {err}", extra={"model_id": cfg.model_id})
+        raise RuntimeError(f"Refusing to start {cfg.service_name}: invalid configuration: {errors}")
+
     manager = ModelManager(cfg, logger)
 
     app = FastAPI(title=f"Maya LLM Factory - {cfg.model_id}", version="0.2.0")
@@ -31,8 +37,10 @@ def create_app(cfg: ServiceConfig) -> FastAPI:
 
     @app.on_event("startup")
     async def _startup() -> None:
-        if errors:
-            logger.warning(f"config validation errors: {errors}", extra={"model_id": cfg.model_id})
+        # Config was validated at creation time; recheck defensively.
+        startup_errors = validate_config(cfg)
+        if startup_errors:
+            raise RuntimeError(f"Refusing to start {cfg.service_name}: {startup_errors}")
         manager.start_idle_monitor()
         if not cfg.lazy_load:
             # Operator may choose preload; still safe.
@@ -40,6 +48,7 @@ def create_app(cfg: ServiceConfig) -> FastAPI:
                 manager.ensure_loaded()
             except Exception as e:
                 logger.error(f"preload failed: {e}", extra={"model_id": cfg.model_id})
+                raise
 
     @app.on_event("shutdown")
     async def _shutdown() -> None:

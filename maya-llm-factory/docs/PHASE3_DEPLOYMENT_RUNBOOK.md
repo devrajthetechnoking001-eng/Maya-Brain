@@ -3,41 +3,57 @@
 **Status:** Preparation only. This document does not authorize or perform VPS deployment.  
 **Operator only:** Execute on the target VPS after explicit approval.
 
-## 0) Hard rules
+## Hard rules
 - Do **not** touch the existing Maya App or any unrelated VPS service.
 - Do **not** modify firewall, Caddy, Docker, databases, system configs, or unrelated ports.
 - Do **not** install/start services automatically from this repo.
 - Do **not** commit secrets or GGUF files.
 - Use **only** the dedicated ports confirmed in the previous VPS audit.
+- Both model APIs must bind to `127.0.0.1` only.
+- API keys must be set before production service startup.
 
 ## Confirmed reserved ports (VPS audit approved)
 - `maya-coder` API: **`9001`** (host `127.0.0.1`)
 - `maya-general` API: **`9002`** (host `127.0.0.1`)
 - Ports `8001/8002` are old placeholders and must **not** be used.
 
-## 1) Preflight (no changes)
+## Verified runtime (this environment)
+- llama.cpp binary: `/home/rai/projects/llama.cpp/build/bin/llama-server`
+- Verified version: `1.2.0-dev`
+- Supported flags confirmed for this binary include: `-m`, `--host`, `--port`, `-c/--ctx-size`, `-t/--threads`, `-tb/--threads-batch`, `--parallel`, `-ngl/--n-gpu-layers`, `--alias`, `-fa/--flash-attn [on|off|auto]`.
+- **Do not assume unsupported flags work.** `--mlock` is not passed by the manager (unsupported by the verified binary).
+
+## Source verification vs. actual model inference verification
+**Source verification (safe, no model load):** Python compile checks, unit tests, static checks, config validation, and git diff/secret scans. These confirm code correctness only.
+
+**Actual model inference verification (operator-run, controlled):** Starting `llama-server` and/or the APIs, loading GGUF models, binding ports 9001/9002, and sending real inference requests. These must only be run manually by the operator on the approved VPS after source verification passes.
+
+## 1) Source verification (safe, no servers/models/ports)
+Run from repo root:
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
-# Required: pass audit-confirmed reserved ports explicitly
+python3 -m unittest discover -s tests/phase2 -p 'test_*.py' -v
+python3 tests/phase2/test_phase2_static.py
+python3 -m py_compile \
+  api/common/config.py api/common/auth.py api/common/logging_utils.py \
+  api/common/memory.py api/common/llama.py api/common/model_manager.py \
+  api/common/app_factory.py api/coder/app.py api/general/app.py
+git diff --check
+git status --short --branch
+```
+Expected: all tests pass, static checks pass, no unintended tracked files.
+
+## 2) Preflight (read-only checks)
+```bash
+cd /home/rai/projects/Maya-Brain/maya-llm-factory
 CODER_PORT=9001 \
 GENERAL_PORT=9002 \
-LLAMA_SERVER_BIN=/opt/llama.cpp/build/bin/llama-server \
+LLAMA_SERVER_BIN=/home/rai/projects/llama.cpp/build/bin/llama-server \
 bash scripts/deploy/preflight.sh
 ```
 Preflight must pass before continuing. If ports are missing/unknown/in use, STOP.
 
-## 2) Prepare compatible llama.cpp runtime (operator decision)
-Do not replace existing system packages. Use an isolated build/location.
-```bash
-# Example only - operator chooses approved path
-git clone https://github.com/ggml-org/llama.cpp.git /opt/llama.cpp
-cmake -S /opt/llama.cpp -B /opt/llama.cpp/build -DLLAMA_BUILD_SERVER=ON -DLLAMA_CURL=OFF
-cmake --build /opt/llama.cpp/build -j2 --target llama-server
-/opt/llama.cpp/build/bin/llama-server --version
-```
-Compatibility requirement: build must support GGUF architectures **`granite`** and **`qwen35`**.
-
-## 3) Python env (isolated)
+## 3) Python env (isolated, operator)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 python3 -m venv .venv
@@ -54,11 +70,12 @@ cp configs/env/general.env.example configs/env/general.env.local
 chmod 600 configs/env/coder.env.local configs/env/general.env.local
 ```
 Edit both files:
-- Set `MAYA_PORT` to the **audit-reserved** port for that service (not 8001/8002 unless audit explicitly reserved them).
-- Set `MAYA_LLAMA_SERVER_BIN` to verified binary.
-- Set `MAYA_HOST=127.0.0.1`.
-- Keep `MAYA_EXCLUSIVE_MODEL_LOCK=true`.
-- Keep conservative RAM settings (`MAYA_MIN_FREE_RAM_MB`, `MAYA_MAX_RAM_BUDGET_MB`).
+- `MAYA_PORT=9001` (coder) / `MAYA_PORT=9002` (general) only.
+- `MAYA_LLAMA_SERVER_BIN=/home/rai/projects/llama.cpp/build/bin/llama-server`
+- `MAYA_HOST=127.0.0.1`
+- `MAYA_EXCLUSIVE_MODEL_LOCK=true`
+- `MAYA_MIN_FREE_RAM_MB=1536` (coder) / `2048` (general)
+- Keep `MAYA_MAX_RAM_BUDGET_MB` conservative (`4096` coder, `5120` general)
 
 Set secrets in shell/env manager (never commit):
 ```bash
@@ -66,65 +83,75 @@ export MAYA_CODER_API_KEY='<STRONG_RANDOM_SECRET>'
 export MAYA_GENERAL_API_KEY='<STRONG_RANDOM_SECRET_DIFFERENT>'
 ```
 
-## 5) Deployment order (sequential, one model at a time)
+## 5) Exact safe runtime test sequence (operator-only, controlled)
+This is **actual model inference verification**. Run only after source verification passes.
+Run one model at a time. Never run both models under RAM pressure.
 
-### 5.1 Test Granite 4.2 3B independently (no API service)
+### 5.1 Confirm baseline
+```bash
+free -h
+ss -ltnpH 'sport = :9001' || true
+ss -ltnpH 'sport = :9002' || true
+```
+Expected: ports free, enough available RAM.
+
+### 5.2 Coder model standalone smoke test (llama-server only)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
-/opt/llama.cpp/build/bin/llama-server \
+/home/rai/projects/llama.cpp/build/bin/llama-server \
   -m models/coder/granite-4.2-3b-Q4_K_M.gguf \
   --host 127.0.0.1 --port 9001 \
-  -c 4096 -t 2 -ngl 0 --alias maya-coder
+  -c 4096 -t 2 -tb 2 --parallel 1 -ngl 0 --alias maya-coder
 ```
-In another shell, verify:
+In another shell:
 ```bash
-curl -s http://127.0.0.1:9001/health
-curl -s http://127.0.0.1:9001/v1/chat/completions \
+curl -sS http://127.0.0.1:9001/health
+curl -sS http://127.0.0.1:9001/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"maya-coder","messages":[{"role":"user","content":"Write a Python function that reverses a string."}],"max_tokens":128}'
 ```
-Stop the test server (Ctrl+C) and confirm port is free before next step.
+Stop the test server (Ctrl+C). Confirm port 9001 is free and RAM recovers.
 
-### 5.2 Test Granite API (maya-coder)
+### 5.3 Coder API test (manager + API)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 set -a; source configs/env/coder.env.local; set +a
 export MAYA_CODER_API_KEY='<STRONG_RANDOM_SECRET>'
 .venv/bin/python -m uvicorn api.coder.app:app --host "$MAYA_HOST" --port "$MAYA_PORT"
 ```
-Verify (separate shell):
+Verify in another shell:
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 BASE_URL=http://127.0.0.1:9001 API_KEY="$MAYA_CODER_API_KEY" MODEL_ID=maya-coder \
   bash scripts/deploy/verify_api.sh
 ```
-Stop coder API after verification (Ctrl+C). Confirm unloaded.
+Stop coder API (Ctrl+C). Confirm port 9001 is free.
 
-### 5.3 Unload Granite / confirm RAM recovered
+### 5.4 Confirm coder fully unloaded
 ```bash
-curl -s http://127.0.0.1:9001/health || true
-ss -ltnpH "sport = :9001" || true
+ss -ltnpH 'sport = :9001' || true
+curl -sS http://127.0.0.1:9001/health || true
 free -h
 ```
 
-### 5.4 Test Qwen3.5 4B independently (no API service)
+### 5.5 General model standalone smoke test (llama-server only)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
-/opt/llama.cpp/build/bin/llama-server \
+/home/rai/projects/llama.cpp/build/bin/llama-server \
   -m models/general/Qwen3.5-4B-Q4_K_M.gguf \
   --host 127.0.0.1 --port 9002 \
-  -c 4096 -t 2 -ngl 0 --alias maya-general
+  -c 4096 -t 2 -tb 2 --parallel 1 -ngl 0 --alias maya-general
 ```
-Verify:
+Verify in another shell:
 ```bash
-curl -s http://127.0.0.1:9002/health
-curl -s http://127.0.0.1:9002/v1/chat/completions \
+curl -sS http://127.0.0.1:9002/health
+curl -sS http://127.0.0.1:9002/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"maya-general","messages":[{"role":"user","content":"বাংলায় এক বাক্যে বলো তুমি কী করতে পারো।"}],"max_tokens":128}'
 ```
-Stop test server (Ctrl+C).
+Stop the test server (Ctrl+C). Confirm port 9002 is free.
 
-### 5.5 Test Qwen API (maya-general)
+### 5.6 General API test (manager + API)
 ```bash
 cd /home/rai/projects/Maya-Brain/maya-llm-factory
 set -a; source configs/env/general.env.local; set +a
@@ -133,39 +160,48 @@ export MAYA_GENERAL_API_KEY='<STRONG_RANDOM_SECRET_DIFFERENT>'
 ```
 Verify:
 ```bash
+cd /home/rai/projects/Maya-Brain/maya-llm-factory
 BASE_URL=http://127.0.0.1:9002 API_KEY="$MAYA_GENERAL_API_KEY" MODEL_ID=maya-general INCLUDE_MULTILINGUAL=1 \
   bash scripts/deploy/verify_api.sh
 ```
+Stop general API (Ctrl+C).
 
-### 5.6 Verify exclusive model switching
+### 5.7 Exclusive switching verification (controlled)
 - With exclusive lock enabled (`MAYA_EXCLUSIVE_MODEL_LOCK=true`), only one model may be loaded at a time.
-- Start coder API, make a request (loads model), then attempt to load general via its API: general should return 503 "Another model is currently loaded..." while coder holds lock.
-- Unload coder (stop process / idle timeout), confirm RAM recovered, then load general.
+- Start coder API, make a request (loads model), then attempt to load general via its API: general must return 503 "Another model is currently loaded..." while coder holds the lock.
+- Stop/unload coder, confirm port 9001 free and RAM recovered, then load general.
 - Never run both under RAM pressure on 2 OCPU / 12GB VPS.
 
-### 5.7 Restart/recovery (operator-managed)
-- If using systemd templates, render only and review before manual install:
-```bash
-RUN_USER=rai PROJECT_ROOT=/home/rai/projects/Maya-Brain \
-ENV_DIR=/home/rai/projects/Maya-Brain/maya-llm-factory/configs/env \
-VENV_PYTHON=/home/rai/projects/Maya-Brain/maya-llm-factory/.venv/bin/python \
-bash scripts/deploy/render_systemd_units.sh
-```
-- Manual install is operator-only and must not affect existing services.
-- Recovery: stop Maya service, confirm port free, check logs under `maya-llm-factory/logs/`, restart only Maya service.
-
-### 5.8 Auth/network security checks
-- Confirm both APIs reject missing/wrong API key (401).
+### 5.8 Security checks
+- Confirm both APIs reject missing/wrong API key (401/503 as designed).
 - Confirm services bind to `127.0.0.1` only.
 - Confirm no public exposure of model dirs/management endpoints.
-- HTTPS: only via existing approved reverse proxy/tunnel; do not create new public exposure. Verify TLS cert and auth at proxy if used.
+- Keep HTTPS termination at existing approved reverse proxy/tunnel only (operator-managed, not in this repo).
 
 ## 6) CPU/RAM safety (12GB RAM / 2 OCPU)
 - Run one model at a time.
-- Start with `-c 4096`, `-t 2`, `--parallel 1`.
+- Start with `-c 4096 -t 2 -tb 2 --parallel 1 -ngl 0`.
 - Keep `MAYA_MIN_FREE_RAM_MB` >= 1536 (coder) / 2048 (general).
 - Monitor: `free -h`, `top`, `ps -o pid,%cpu,%mem,rss,command -p <PID>`.
 - If free RAM drops low or swap grows, stop the model service immediately.
 
 ## 7) Rollback
 See `docs/PHASE3_ROLLBACK_PLAN.md`.
+
+Quick rollback (Maya components only):
+```bash
+# stop only Maya processes you started (Ctrl+C in foreground)
+ss -ltnpH 'sport = :9001' || true
+ss -ltnpH 'sport = :9002' || true
+pgrep -af "llama-server|uvicorn api.coder.app|uvicorn api.general.app" || true
+```
+If systemd units were manually installed for Maya only:
+```bash
+sudo systemctl stop maya-coder.service || true
+sudo systemctl stop maya-general.service || true
+sudo systemctl disable maya-coder.service || true
+sudo systemctl disable maya-general.service || true
+sudo rm -f /etc/systemd/system/maya-coder.service /etc/systemd/system/maya-general.service
+sudo systemctl daemon-reload
+```
+Never stop/restart/modify unrelated VPS services.
