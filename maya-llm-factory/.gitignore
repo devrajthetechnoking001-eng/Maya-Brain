@@ -35,3 +35,6 @@ Thumbs.db
 *.partial
 *.tmp
 *.download
+
+# Local environment files
+configs/env/*.env.local
